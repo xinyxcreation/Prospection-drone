@@ -57,3 +57,22 @@ Le module doit être alimenté à terme par des sources agricoles locales et act
 ## Données 2026
 
 Les données agricoles régionales disponibles indiquent notamment la présence de céréales, colza, tournesol et maïs en Loire-Atlantique / Pays de la Loire. Les périodes affichées dans ce prototype sont donc des fenêtres indicatives et non des prévisions officielles de récolte.
+
+
+## Modules de prospection
+
+L'application comprend trois espaces métier distincts :
+
+- **Prospection** : suivi des prospects, visites, statuts, favoris, cartes de visite et demandes de devis.
+- **Agences immobilières** : suivi des agences à démarcher, avec le même moteur de prospection.
+- **Diagnostiqueurs immobiliers** : suivi des diagnostiqueurs, avec le même moteur de prospection.
+
+Les modules Agences immobilières et Diagnostiqueurs utilisent des jeux de données séparés (`agencies` et `diagnosticians`) et des historiques de suivi conservés localement dans le navigateur.
+
+## Ville de départ des modules de prospection
+
+Le champ **Ville de départ** se trouve au-dessus du filtre **Distance**. Le choix est mémorisé dans le navigateur et conservé lors du changement de module.
+
+La ville par défaut est **La Chapelle-Glain (44670)**. Les distances sont estimées à vol d'oiseau à partir du centre des communes, avec une petite marge indicative pour rejoindre l'adresse. Elles ne correspondent pas à un calcul d'itinéraire routier.
+
+Villes préconfigurées : La Chapelle-Glain, Châteaubriant, Erbray, Nozay, Pouancé et Rougé.

@@ -30,3 +30,8 @@
 }
 
 .event-search-wrap{display:block!important;width:100%!important;margin-top:8px!important}.event-search{width:100%!important}
+
+/* v9 — sélection persistante de la ville de départ */
+.prospection-toolbar .prospection-city-field{grid-column:1/-1}
+.prospection-toolbar .prospection-city-field select{width:100%}
+.prospection-distance-note{margin-top:5px;color:#777;font-size:11px;line-height:1.4}
