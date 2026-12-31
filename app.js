@@ -1,38 +1,17 @@
 /* =========================================================
  E VENT-D*RONE
- Sauvegarde synchronisée Supabase
+ Sauvegarde synchronisée via API VPS
  Identifiant unique : event-drone-dronix
  ========================================================= */
 
 const STORAGE = 'events-drone-user-v5';
-const DISPLAY_EVENT_COUNT = 6620;
-const DISPLAY_UPDATE_TIME = null;
 
-const SUPABASE_URL =
-'https://bqfeuzynjeofcwqqlcgw.supabase.co';
-
-const SUPABASE_KEY =
-'sb_publishable_w68t2Dfy6yCyCtOltOFDcQ_Et3nMBE5';
-
-const SUPABASE_TABLE =
-'event_drone_user_data';
-
-const USER_ID =
-'event-drone-dronix';
+const API_BASE_URL = String(window.EVENT_DRONE_CONFIG?.API_BASE_URL || '').replace(/\/$/, '');
+const USER_ID = 'event-drone-dronix';
 
 const LEARN_THRESHOLD = 3;
 
 let events = [];
-
-function getSyncLabel(){
-  const t=localStorage.getItem("lastSync");
-  if(!t) return "en cours";
-  return new Date(t).toLocaleTimeString("fr-FR",{hour:"2-digit",minute:"2-digit"});
-}
-function markSync(){
-  localStorage.setItem("lastSync", new Date().toISOString());
-}
-
 
 let learningCache = null;
 let potentialCache = new Map();
@@ -182,186 +161,62 @@ function saveLocalEvent(e) {
 
 
 /* =========================================================
- S UPABAS*E
+ A P I  V P S
  ========================================================= */
 
-function supabaseHeaders(extra = {}) {
-
-  return {
-    apikey: SUPABASE_KEY,
-
-    Authorization:
-    `Bearer ${SUPABASE_KEY}`,
-
-    'Content-Type':
-    'application/json',
-
-    ...extra
-  };
+function apiUrl(path) {
+  if (!API_BASE_URL || API_BASE_URL.includes('api.example.fr')) {
+    throw new Error('URL API non configurée dans config.js');
+  }
+  return `${API_BASE_URL}${path}`;
 }
 
-
-/*
- * Vérifie que Supabase répond.
- */
-
-async function testSupabase() {
-
+async function testApi() {
   try {
-
-    const response = await fetch(
-      `${SUPABASE_URL}/rest/v1/${SUPABASE_TABLE}` +
-      `?select=event_id&user_id=eq.${encodeURIComponent(USER_ID)}` +
-      `&limit=1`,
-      {
-        method: 'GET',
-        headers: supabaseHeaders()
-      }
-    );
-
-    if (!response.ok) {
-
-      console.warn(
-        'Supabase indisponible:',
-        response.status,
-        await response.text()
-      );
-
-      return false;
-    }
-
-    return true;
-
+    const response = await fetch(apiUrl('/health'), { cache: 'no-store' });
+    if (!response.ok) return false;
+    const result = await response.json();
+    return result.ok === true;
   } catch (error) {
-
-    console.warn(
-      'Supabase inaccessible:',
-      error
-    );
-
+    console.warn('API VPS indisponible :', error);
     return false;
   }
 }
 
-
-/*
- * Récupère toutes les données utilisateur.
- */
-
 async function loadCloudUserData() {
-
   try {
-
-    const response = await fetch(
-      `${SUPABASE_URL}/rest/v1/${SUPABASE_TABLE}` +
-      `?select=event_id,favorite,contact,flight,updated_at` +
-      `&user_id=eq.${encodeURIComponent(USER_ID)}`,
-                                 {
-                                   method: 'GET',
-                                   headers: supabaseHeaders()
-                                 }
-    );
-
-    if (!response.ok) {
-
-      throw new Error(
-        `HTTP ${response.status}: ` +
-        await response.text()
-      );
-    }
-
-    const rows =
-    await response.json();
-
-    return Array.isArray(rows)
-    ? rows
-    : [];
-
+    const response = await fetch(apiUrl('/api/user-data'), { cache: 'no-store' });
+    if (!response.ok) throw new Error(`HTTP ${response.status}: ${await response.text()}`);
+    const rows = await response.json();
+    return Array.isArray(rows) ? rows : [];
   } catch (error) {
-
-    console.warn(
-      'Impossible de récupérer Supabase:',
-      error
-    );
-
+    console.warn('Impossible de récupérer les données du VPS :', error);
     return null;
   }
 }
 
-
-/*
- * Sauvegarde un événement dans Supabase.
- *
- * UPSERT :
- * - crée si absent
- * - modifie si présent
- */
-
 async function saveCloudEvent(e) {
-
   const payload = {
-
-    user_id: USER_ID,
-
     event_id: String(e.id),
-
     favorite: !!e.favorite,
-
-    contact:
-    e.contact || 'todo',
-
-    flight:
-    e.flight || 'unknown',
-
-    updated_at:
-    new Date().toISOString()
+    contact: e.contact || 'todo',
+    flight: e.flight || 'unknown'
   };
-
-
   try {
-
-    const response = await fetch(
-      `${SUPABASE_URL}/rest/v1/${SUPABASE_TABLE}`,
-      {
-        method: 'POST',
-
-        headers: supabaseHeaders({
-          Prefer:
-          'resolution=merge-duplicates,return=minimal'
-        }),
-
-        body:
-        JSON.stringify(payload)
-      }
-    );
-
-
-    if (!response.ok) {
-
-      throw new Error(
-        `HTTP ${response.status}: ` +
-        await response.text()
-      );
-    }
-
-
+    const response = await fetch(apiUrl('/api/user-data'), {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify(payload)
+    });
+    if (!response.ok) throw new Error(`HTTP ${response.status}: ${await response.text()}`);
     cloudReady = true;
-
     return true;
-
   } catch (error) {
-
     cloudReady = false;
-
-    console.warn(
-      'Sauvegarde Supabase échouée:',
-      error
-    );
-
+    console.warn('Sauvegarde VPS échouée :', error);
     return false;
   }
 }
-
 
 /* =========================================================
  S YNCHRO*NISATION
@@ -390,7 +245,7 @@ async function synchronizeUserData() {
 
 
     /*
-     * Supabase inaccessible :
+     * API VPS inaccessible :
      * on continue avec le cache local.
      */
 
@@ -437,7 +292,7 @@ async function synchronizeUserData() {
 
 
     /*
-     * Les données présentes dans Supabase
+     * Les données présentes sur le VPS
      * sont prioritaires.
      */
 
@@ -494,7 +349,7 @@ async function synchronizeUserData() {
      *
      * Les données qui existaient seulement
      * dans localStorage sont envoyées
-     * vers Supabase.
+     * vers le VPS.
      */
 
     const remoteIds =
@@ -576,12 +431,12 @@ async function saveEventState(e) {
   } else {
 
     /*
-     * Si Supabase n'était pas disponible,
+     * Si le VPS n'était pas disponible,
      * on retente.
      */
 
     const available =
-    await testSupabase();
+    await testApi();
 
     if (available) {
 
@@ -1121,8 +976,6 @@ async function refresh() {
     events =
     applyUserState(list);
 
-     markSync();
-
 
     learningCache = null;
     potentialCache.clear();
@@ -1131,7 +984,14 @@ async function refresh() {
     if (updated) {
 
       updated.textContent =
-      `✓ ${DISPLAY_EVENT_COUNT} événements · Mise à jour à ${getSyncLabel()}`;
+      `✓ ${events.length} événements · ` +
+      new Date().toLocaleTimeString(
+        'fr-FR',
+        {
+          hour: '2-digit',
+          minute: '2-digit'
+        }
+      );
     }
 
 
@@ -1231,12 +1091,6 @@ function render() {
     distanceElement.value
   );
 
-  const searchElement =
-  $('#eventSearch');
-
-  const search =
-  (searchElement?.value || '').trim().toLowerCase();
-
 
   const filter =
   filterElement.value;
@@ -1266,14 +1120,8 @@ function render() {
 
   let list =
   events.filter(
-    e => {
-      if(Number(e.distance) > max) return false;
-      if(search){
-        const hay = `${e.title||''} ${e.name||''} ${e.city||''} ${e.location||''} ${e.address||''}`.toLowerCase();
-        if(!hay.includes(search)) return false;
-      }
-      return true;
-    }
+    e =>
+    Number(e.distance) <= max
   );
 
 
@@ -2070,17 +1918,6 @@ if (statusElement) {
 }
 
 
-const eventSearchElement =
-$('#eventSearch');
-
-
-if (eventSearchElement) {
-
-  eventSearchElement.oninput =
-  render;
-}
-
-
 const refreshButton =
 $('#refresh');
 
@@ -2120,9 +1957,8 @@ render();
 
 /*
  * Chargement des événements.
- * La synchronisation Supabase est lancée
+ * La synchronisation avec le VPS est lancée
  * automatiquement par refresh().
  */
 
 refresh();
-

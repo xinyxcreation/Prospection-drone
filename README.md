@@ -1,59 +1,148 @@
-# 🌾 Module Agriculture — Event-drone
+# Event-drone
 
-Nouveau module destiné au calendrier des travaux agricoles et à la prospection de détection de faune par caméra thermique.
+PWA de repérage d'événements et de potentiel drone. Les événements publics restent publiés dans `events.json` par le workflow GitHub Actions. Les données utilisateur (favoris, état du contact et état du vol) sont synchronisées avec une API Fastify hébergée sur le VPS et une base MariaDB.
 
-## Fonctionnement
+## Architecture
 
-Pour chaque activité agricole :
+- **GitHub Pages** : distribue l'interface PWA et les fichiers publics, notamment `events.json`.
+- **GitHub Actions** : reconstruit quotidiennement `events.json`.
+- **VPS** : héberge `api/`, une API Node.js/Fastify exécutée dans Docker.
+- **MariaDB du VPS** : stocke les favoris, contacts et statuts de vol.
+- **Navigateur** : conserve une copie locale dans `localStorage` pour que l'interface reste utilisable quand le VPS est indisponible.
 
-1. période agricole estimée ;
-2. type de récolte ou de fauche ;
-3. niveau d'intérêt pour la prospection thermique ;
-4. explication ;
-5. communes / secteurs concernés.
+Supabase n'est plus utilisé par le code de cette version.
 
-La règle de prospection demandée est :
+## 1. Configurer l'adresse de l'API dans la PWA
 
-**début de la période agricole - 1 mois**
+Modifier `config.js` :
 
-Le module affiche donc un indicateur :
+```js
+window.EVENT_DRONE_CONFIG = Object.freeze({
+  API_BASE_URL: 'https://api.mondomaine.fr'
+});
+```
 
-> 🚁 Période favorable à la prospection thermique
+Cette adresse est publique et peut être versionnée dans GitHub. Ne jamais y mettre de mot de passe, de clé privée ou de secret. L'adresse doit être l'URL HTTPS publique de l'API, sans slash final.
 
-environ un mois avant le début de la période concernée.
+## 2. Préparer MariaDB sur le VPS
 
-## Activités prévues
+L'exemple Docker de l'API utilise le réseau hôte (`network_mode: host`) et se connecte à MariaDB via `127.0.0.1:3306`. Cela correspond à une MariaDB publiée uniquement sur localhost sur le VPS.
 
-- 🌾 Moisson céréales
-- 🟡 Récolte du colza
-- 🌽 Récolte du maïs fourrage
-- 🌽 Récolte du maïs grain
-- 🌻 Récolte du tournesol
-- 🌱 Fauche / ensilage
+Se connecter à MariaDB avec un compte administrateur, puis exécuter en remplaçant le mot de passe :
 
-## Niveau d'intérêt
+```sql
+CREATE DATABASE event_drone
+  CHARACTER SET utf8mb4
+  COLLATE utf8mb4_unicode_ci;
 
-- ★ Faible
-- ★★ Intéressant
-- ★★★ Très intéressant
+CREATE USER 'event_drone_user'@'127.0.0.1'
+  IDENTIFIED BY 'REMPLACER_PAR_UN_MOT_DE_PASSE_LONG_ET_UNIQUE';
 
-## Secteur initial
+GRANT SELECT, INSERT, UPDATE, CREATE
+  ON event_drone.* TO 'event_drone_user'@'127.0.0.1';
+FLUSH PRIVILEGES;
+```
 
-Châteaubriant / Loire-Atlantique.
+L'API crée automatiquement la table `event_drone_user_data` au premier démarrage.
 
-## Fichiers
+## 3. Installer l'API sur le VPS
 
-- `agriculture.json` : données agricoles
-- `agriculture.js` : logique et rendu
-- `agriculture.css` : style du module
-- `integration-example.html` : exemple d'intégration dans Event-drone
+Copier le dossier `api/` sur le VPS, par exemple dans `/home/ubuntu/server/event-drone-api/`.
 
-## Important
+```bash
+cd /home/ubuntu/server/event-drone-api
+cp .env.example .env
+nano .env
+```
 
-Les périodes sont indicatives. Elles dépendent de l'année, de la météo, de la maturité des cultures, de la parcelle et des pratiques de l'exploitation.
+Renseigner au minimum :
 
-Le module doit être alimenté à terme par des sources agricoles locales et actualisées. Il ne faut pas considérer les périodes comme des dates certaines d'intervention.
+- `DB_HOST=127.0.0.1`
+- `DB_PORT=3306`
+- `DB_NAME=event_drone`
+- `DB_USER=event_drone_user`
+- `DB_PASSWORD=` : mot de passe créé dans MariaDB
+- `CORS_ORIGIN=` : origine GitHub Pages, par exemple `https://xinyxcreation.github.io`
 
-## Données 2026
+Protéger le fichier :
 
-Les données agricoles régionales disponibles indiquent notamment la présence de céréales, colza, tournesol et maïs en Loire-Atlantique / Pays de la Loire. Les périodes affichées dans ce prototype sont donc des fenêtres indicatives et non des prévisions officielles de récolte.
+```bash
+chmod 600 .env
+```
+
+Construire et démarrer :
+
+```bash
+docker compose up -d --build
+ docker compose logs -f
+```
+
+Le conteneur redémarre automatiquement après un redémarrage du VPS. Avec la configuration fournie, Fastify écoute sur `127.0.0.1:3000` sur le VPS.
+
+## 4. Relier Caddy à l'API
+
+L'API écoute uniquement sur localhost. Si Caddy fonctionne lui aussi dans Docker, il doit pouvoir joindre l'hôte Docker. Dans le service Caddy de son `docker-compose.yml`, ajouter :
+
+```yaml
+extra_hosts:
+  - "host.docker.internal:host-gateway"
+```
+
+Puis, dans le Caddyfile, ajouter un bloc avec le sous-domaine choisi :
+
+```caddy
+api.mondomaine.fr {
+    reverse_proxy host.docker.internal:3000
+}
+```
+
+Recharger Caddy. Adapter le nom de domaine et vérifier que le conteneur Caddy a bien été recréé après l'ajout de `extra_hosts`.
+
+Tester ensuite :
+
+```bash
+curl https://api.mondomaine.fr/health
+```
+
+Réponse attendue :
+
+```json
+{"ok":true,"service":"event-drone-api"}
+```
+
+## 5. Déployer la PWA
+
+1. Modifier `config.js` avec l'URL réelle de l'API.
+2. Envoyer les modifications du projet sur GitHub.
+3. Ouvrir la PWA et vérifier que la synchronisation fonctionne.
+
+Les favoris, contacts et statuts de vol sont enregistrés localement immédiatement, puis envoyés à l'API. Au chargement, l'application récupère les données du VPS et fusionne les données locales. Les données déjà présentes sur le VPS sont prioritaires en cas de même identifiant d'événement ; les entrées uniquement locales sont migrées vers le VPS.
+
+## 6. Fichiers de configuration et secrets
+
+- `config.js` : configuration publique de la PWA ; l'URL de l'API peut être changée ici.
+- `api/.env.example` : modèle sans secret à conserver dans GitHub.
+- `api/.env` : vrai fichier de configuration du VPS ; ne jamais le publier.
+- `api/.gitignore` : ignore `.env` et `node_modules/`.
+
+Ne pas créer un `.env` contenant des identifiants réels dans le dépôt. Le fichier modèle `.env.example` est celui qui doit être versionné.
+
+## Sécurité — limitation de cette première version
+
+Cette API est une première migration technique mono-utilisateur, compatible avec l'identifiant historique `event-drone-dronix`. **Elle ne comporte pas encore de système de connexion ni d'authentification applicative.** CORS limite les origines autorisées par les navigateurs, mais CORS n'est pas une authentification et ne bloque pas les appels directs à l'API. Ne pas considérer l'API comme protégée pour une exposition publique avant l'ajout d'une authentification (comptes ou jetons de session) et de contrôles d'accès côté serveur.
+
+## Routes disponibles
+
+- `GET /health` : vérifie que l'API et MariaDB répondent.
+- `GET /api/user-data` : récupère les états utilisateur.
+- `POST /api/user-data` : crée ou met à jour l'état d'un événement.
+
+## Dépannage
+
+```bash
+docker compose ps
+docker compose logs --tail=100 event-drone-api
+curl http://127.0.0.1:3000/health
+```
+
+Si la PWA indique une erreur réseau, vérifier l'URL dans `config.js`, le certificat HTTPS de Caddy, `CORS_ORIGIN`, la connexion MariaDB et les journaux Docker.

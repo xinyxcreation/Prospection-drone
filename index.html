@@ -8,7 +8,6 @@
 
 <link rel="manifest" href="manifest.webmanifest">
 <link rel="icon" href="icon.svg">
-<link rel="stylesheet" href="plugin/prospection/prospection.css">
 
 <style>
 
@@ -654,7 +653,7 @@ select:focus{
 
 </style>
 
-<title>Prospection Drone</title>
+<title>Événements Drone</title>
 </head>
 
 
@@ -668,8 +667,10 @@ select:focus{
 <header>
 
   <div>
-    <h1>Prospection Drone</h1>
-    <small id="updated">Mise à jour à <span id="syncTime">en cours</span></small>
+    <h1>Événements Drone</h1>
+    <small id="updated">Actualisation…</small>
+  </div>
+
   <button id="refresh" title="Actualiser">↻</button>
 
 </header>
@@ -698,24 +699,6 @@ select:focus{
     class="module-tab"
   >
     🌾 Agriculture
-  </button></div>
-
-  
-
-  <button
-    type="button"
-    id="tabAgencies"
-    class="module-tab"
-  >
-    🏠 Agences immobilières
-  </button>
-
-  <button
-    type="button"
-    id="tabDiagnosticians"
-    class="module-tab"
-  >
-    🔎 Diagnostiqueurs
   </button>
 
 </section>
@@ -727,32 +710,20 @@ select:focus{
 
 <section id="eventsModule">
 
-  <section class="module-intro-card">
-    <div class="module-intro-title"><span>📅</span><div><strong>Événements</strong></div></div>
-    <div class="module-intro-location event-main-filters">📍 Rayon de prospection · Châteaubriant</div>
-
-  
-
-    
-
-  
-  </section>
-
-  <section class="filters event-main-filters">
+  <section class="filters">
 
     <label>
       Distance
 
       <select id="distance">
-        <option value="10" selected>10 km</option>
+        <option value="10">10 km</option>
         <option value="20">20 km</option>
-        <option value="30">30 km</option>
+        <option value="30" selected>30 km</option>
         <option value="50">50 km</option>
         <option value="100">100 km</option>
       </select>
     </label>
 
-    
 
     <label>
       Afficher
@@ -765,10 +736,6 @@ select:focus{
 
         <option value="high">
           ⭐ Potentiel élevé
-        </option>
-
-        <option value="very-high">
-          ⭐⭐⭐ Très fort potentiel
         </option>
 
         <option value="medium">
@@ -810,8 +777,6 @@ select:focus{
   </section>
 
 
-  <div class="event-search-wrap"><span></span><input id="eventSearch" class="event-search" type="search" placeholder="🔎 Rechercher un événement…" aria-label="Rechercher un événement"></div>
-
   <section
     id="stats"
     class="stats"
@@ -831,15 +796,9 @@ select:focus{
   id="agricultureModule"
   hidden
 >
+
   <div id="agriculture"></div>
-</section>
 
-<section id="agenciesModule" hidden>
-  <div id="agencies"></div>
-</section>
-
-<section id="diagnosticiansModule" hidden>
-  <div id="diagnosticians"></div>
 </section>
 
 
@@ -912,6 +871,7 @@ select:focus{
      APPLICATION EXISTANTE
 ========================================================= -->
 
+<script src="config.js"></script>
 <script src="app.js"></script>
 
 
@@ -920,7 +880,6 @@ select:focus{
 ========================================================= -->
 
 <script src="plugin/agriculture/agriculture.js"></script>
-<script src="plugin/prospection/prospection.js"></script>
 
 
 <!-- =========================================================
@@ -931,99 +890,75 @@ select:focus{
 
 (function(){
 
-  const tabs = {
-    events: document.getElementById('tabEvents'),
-    agriculture: document.getElementById('tabAgriculture'),
-    agencies: document.getElementById('tabAgencies'),
-    diagnosticians: document.getElementById('tabDiagnosticians')
-  };
+  const tabEvents =
+    document.getElementById('tabEvents');
 
-  const modules = {
-    events: document.getElementById('eventsModule'),
-    agriculture: document.getElementById('agricultureModule'),
-    agencies: document.getElementById('agenciesModule'),
-    diagnosticians: document.getElementById('diagnosticiansModule')
-  };
+  const tabAgriculture =
+    document.getElementById('tabAgriculture');
 
-  const agricultureContainer = document.getElementById('agriculture');
-  const agenciesContainer = document.getElementById('agencies');
-  const diagnosticiansContainer = document.getElementById('diagnosticians');
+  const eventsModule =
+    document.getElementById('eventsModule');
+
+  const agricultureModule =
+    document.getElementById('agricultureModule');
+
+  const agricultureContainer =
+    document.getElementById('agriculture');
 
   let agricultureLoaded = false;
-  let agenciesLoaded = false;
-  let diagnosticiansLoaded = false;
 
-  function allHidden(){
-    Object.values(modules).forEach(x => x.hidden = true);
-    Object.values(tabs).forEach(x => x.classList.remove('active'));
-  }
-
-  function getStoredSyncLabel(){
-    const t = localStorage.getItem('lastSync');
-    if(!t) return 'en cours';
-    const d = new Date(t);
-    return Number.isNaN(d.getTime())
-      ? 'en cours'
-      : d.toLocaleTimeString('fr-FR',{hour:'2-digit',minute:'2-digit'});
-  }
-
-  function updateHeader(mode){
-    const updated = document.getElementById('updated');
-    if(!updated) return;
-    const label = getStoredSyncLabel();
-    updated.innerHTML = mode === 'events'
-      ? `✓ 6620 événements · Mise à jour à <span id="syncTime">${label}</span>`
-      : `Mise à jour à <span id="syncTime">${label}</span>`;
-  }
 
   function showEvents(){
-    allHidden();
-    modules.events.hidden = false;
-    tabs.events.classList.add('active');
-    updateHeader('events');
+
+    eventsModule.hidden = false;
+
+    agricultureModule.hidden = true;
+
+    tabEvents.classList.add('active');
+
+    tabAgriculture.classList.remove('active');
+
   }
+
 
   async function showAgriculture(){
-    allHidden();
-    modules.agriculture.hidden = false;
-    tabs.agriculture.classList.add('active');
-    updateHeader('module');
-    if(!agricultureLoaded && window.EventDroneAgriculture){
+
+    eventsModule.hidden = true;
+
+    agricultureModule.hidden = false;
+
+    tabEvents.classList.remove('active');
+
+    tabAgriculture.classList.add('active');
+
+
+    if(
+      !agricultureLoaded &&
+      window.EventDroneAgriculture
+    ){
+
       agricultureLoaded = true;
-      await window.EventDroneAgriculture.init(agricultureContainer);
+
+      await window.EventDroneAgriculture.init(
+        agricultureContainer
+      );
+
     }
+
   }
 
-  async function showAgencies(){
-    allHidden();
-    modules.agencies.hidden = false;
-    tabs.agencies.classList.add('active');
-    updateHeader('module');
-    if(!agenciesLoaded && window.EventDroneProspection){
-      agenciesLoaded = true;
-      await window.EventDroneProspection.init(agenciesContainer,'agencies');
-    } else if(window.EventDroneProspection){
-      window.EventDroneProspection.setType('agencies');
-    }
-  }
 
-  async function showDiagnosticians(){
-    allHidden();
-    modules.diagnosticians.hidden = false;
-    tabs.diagnosticians.classList.add('active');
-    updateHeader('module');
-    if(!diagnosticiansLoaded && window.EventDroneProspection){
-      diagnosticiansLoaded = true;
-      await window.EventDroneProspection.init(diagnosticiansContainer,'diagnosticians');
-    } else if(window.EventDroneProspection){
-      window.EventDroneProspection.setType('diagnosticians');
-    }
-  }
+  tabEvents.addEventListener(
+    'click',
+    showEvents
+  );
 
-  tabs.events.addEventListener('click',showEvents);
-  tabs.agriculture.addEventListener('click',showAgriculture);
-  tabs.agencies.addEventListener('click',showAgencies);
-  tabs.diagnosticians.addEventListener('click',showDiagnosticians);
+
+  tabAgriculture.addEventListener(
+    'click',
+    showAgriculture
+  );
+
 
   showEvents();
 
