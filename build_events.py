@@ -101,7 +101,7 @@ def add_event(events, seen, o, d, st='', et='', source='loire-atlantique'):
     except Exception:
         return False
     dist = haversine(CENTER_LAT, CENTER_LON, lat, lon)
-    if dist > MAX_KM or d is None:
+    if d is None:
         return False
     address = str(o.get('address') or '').strip() or ' '.join(str(o.get(k) or '').strip() for k in ('adresse1','adresse1suite','adresse2','adresse3') if o.get(k)).strip()
     score, level, reasons = potential(title, category, address)
@@ -135,7 +135,7 @@ print('Nombre de records source:', len(records))
 today = datetime.now(timezone.utc).replace(hour=0, minute=0, second=0, microsecond=0)
 limit = today + timedelta(days=DAYS)
 events, seen = [], set()
-stats = {'records': len(records), 'dates_trouvees': 0, 'dans_30_jours': 0, 'dans_100_km': 0, 'curated_ajoutes': 0}
+stats = {'records': len(records), 'dates_trouvees': 0, 'dans_30_jours': 0, 'dans_le_departement': 0, 'curated_ajoutes': 0}
 
 for o in records:
     if not isinstance(o, dict):
@@ -147,7 +147,7 @@ for o in records:
             continue
         stats['dans_30_jours'] += 1
         if add_event(events, seen, o, d, st, et, 'loire-atlantique'):
-            stats['dans_100_km'] += 1
+            stats['dans_le_departement'] += 1
 
 # Keep the useful local events found by the first version even when the large tourism feed
 # does not contain them. This file is intentionally tiny and can be extended later.
@@ -165,7 +165,7 @@ events.sort(key=lambda x: (x['date'], -x['droneScore'], x['distance'], x['title'
 
 Path('events.json').write_text(json.dumps({
     'generatedAt': datetime.now(timezone.utc).isoformat(),
-    'center': {'name': 'Châteaubriant', 'lat': CENTER_LAT, 'lon': CENTER_LON},
+    'center': {'name': 'origine choisie dans l’application', 'lat': CENTER_LAT, 'lon': CENTER_LON},
     'radiusKm': MAX_KM, 'days': DAYS, 'events': events
 }, ensure_ascii=False, indent=2), encoding='utf-8')
 

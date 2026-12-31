@@ -5,8 +5,6 @@
  ========================================================= */
 
 const STORAGE = 'events-drone-user-v5';
-const DISPLAY_EVENT_COUNT = 6620;
-const DISPLAY_UPDATE_TIME = null;
 
 const SUPABASE_URL =
 'https://bqfeuzynjeofcwqqlcgw.supabase.co';
@@ -23,15 +21,43 @@ const USER_ID =
 const LEARN_THRESHOLD = 3;
 
 let events = [];
+let eventsGeneratedAt = null;
 
 function getSyncLabel(){
-  const t=localStorage.getItem("lastSync");
-  if(!t) return "en cours";
-  return new Date(t).toLocaleTimeString("fr-FR",{hour:"2-digit",minute:"2-digit"});
+  const t=localStorage.getItem("lastSyncTime");
+  if(!t) return "jamais";
+  return new Date(t).toLocaleString("fr-FR",{day:"2-digit",month:"2-digit",hour:"2-digit",minute:"2-digit"});
 }
 function markSync(){
-  localStorage.setItem("lastSync", new Date().toISOString());
+  const now=new Date().toISOString();
+  localStorage.setItem("lastSyncTime",now);
+  return now;
 }
+
+const CITY_STORAGE='prospection-drone-settings-v1';
+const DEFAULT_EVENT_ORIGIN={city:'La Chapelle-Glain',lat:47.62390,lon:-1.19680};
+function getEventOrigin(){
+  try{
+    const saved=JSON.parse(localStorage.getItem(CITY_STORAGE)||'{}');
+    const lat=Number(saved.coords?.lat),lon=Number(saved.coords?.lon);
+    if(saved.city&&Number.isFinite(lat)&&Number.isFinite(lon))return {city:saved.city,lat,lon};
+  }catch{}
+  return DEFAULT_EVENT_ORIGIN;
+}
+function distanceFromOrigin(event){
+  const origin=getEventOrigin();
+  const lat=Number(event.latitude),lon=Number(event.longitude);
+  if(!Number.isFinite(lat)||!Number.isFinite(lon))return Number(event.distance||0);
+  const rad=v=>v*Math.PI/180;
+  const dLat=rad(lat-origin.lat),dLon=rad(lon-origin.lon);
+  const a=Math.sin(dLat/2)**2+Math.cos(rad(origin.lat))*Math.cos(rad(lat))*Math.sin(dLon/2)**2;
+  return Math.round(6371*2*Math.atan2(Math.sqrt(a),Math.sqrt(1-a))*10)/10;
+}
+function updateEventCityLabel(){
+  const label=document.querySelector('.module-intro-location.event-main-filters');
+  if(label)label.textContent=`📍 Rayon de prospection · ${getEventOrigin().city}`;
+}
+window.addEventListener('prospection-city-changed',()=>{updateEventCityLabel();render();});
 
 
 let learningCache = null;
@@ -1055,10 +1081,7 @@ function quickFilter(filter) {
  ========================================================= */
 
 async function refresh() {
-  markSync();
-
-  const updated =
-  $('#updated');
+  const updated = $('#updated');
 
 
   if (updated) {
@@ -1089,9 +1112,10 @@ async function refresh() {
     }
 
 
-    const data =
-    await response.json();
-
+    const data = await response.json();
+    if(!data || !Array.isArray(data.events)) throw new Error('Format events.json invalide');
+    eventsGeneratedAt = data.generatedAt ? new Date(data.generatedAt) : null;
+    markSync();
 
     let list =
     Array.isArray(data.events)
@@ -1128,9 +1152,15 @@ async function refresh() {
 
 
     if (updated) {
-
-      updated.textContent =
-      `✓ ${DISPLAY_EVENT_COUNT} événements · Mise à jour à ${getSyncLabel()}`;
+      const todayKey=new Date().toISOString().slice(0,10);
+      const futureCount=list.filter(e=>!e.date || e.date >= todayKey).length;
+      const generatedLabel=eventsGeneratedAt&&!Number.isNaN(eventsGeneratedAt.getTime())
+        ? eventsGeneratedAt.toLocaleString('fr-FR',{day:'2-digit',month:'2-digit',year:'numeric',hour:'2-digit',minute:'2-digit'})
+        : 'date inconnue';
+      const stale=eventsGeneratedAt && (Date.now()-eventsGeneratedAt.getTime()>36*60*60*1000);
+      updated.textContent = stale
+        ? `⚠️ Fichier événements ancien (généré le ${generatedLabel}) · ${futureCount} à venir`
+        : `✓ ${futureCount} événements à venir · Fichier généré le ${generatedLabel} · Vérifié ${getSyncLabel()}`;
     }
 
 
@@ -1184,7 +1214,7 @@ async function refresh() {
     if (updated) {
 
       updated.textContent =
-      '⚠️ events.json indisponible · données locales';
+      `⚠️ Actualisation impossible · dernière réussite : ${getSyncLabel()}`;
     }
 
 
@@ -1263,10 +1293,17 @@ function render() {
    * Distance
    */
 
+  const today=new Date();
+  today.setHours(0,0,0,0);
+  const todayKey=`${today.getFullYear()}-${String(today.getMonth()+1).padStart(2,'0')}-${String(today.getDate()).padStart(2,'0')}`;
+
   let list =
   events.filter(
     e => {
-      if(Number(e.distance) > max) return false;
+      if(e.date && e.date < todayKey) return false;
+      const currentDistance=distanceFromOrigin(e);
+      e.distance=currentDistance;
+      if(currentDistance > max) return false;
       if(search){
         const hay = `${e.title||''} ${e.name||''} ${e.city||''} ${e.location||''} ${e.address||''}`.toLowerCase();
         if(!hay.includes(search)) return false;
@@ -2115,6 +2152,7 @@ if (
  D EMARRA*GE
  ========================================================= */
 
+updateEventCityLabel();
 render();
 
 /*

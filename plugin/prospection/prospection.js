@@ -50,6 +50,7 @@ function saveSelectedCity(city,coords){
   selectedCity=city.trim();
   selectedOrigin={lat:Number(coords.lat),lon:Number(coords.lon)};
   try{localStorage.setItem(CITY_STORAGE,JSON.stringify({city:selectedCity,coords:selectedOrigin}))}catch{}
+  window.dispatchEvent(new CustomEvent('prospection-city-changed',{detail:{city:selectedCity,coords:selectedOrigin}}));
   return true;
 }
 async function geocodeCity(city){

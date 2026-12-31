@@ -682,7 +682,7 @@ select:focus{
 <header>
 
   <div>
-    <h1 class="app-heading">Prospection Drone <small class="app-version">v1.5.0</small></h1>
+    <h1 class="app-heading">Prospection Drone <small class="app-version">v1.6.0</small></h1>
     <small id="updated">Mise à jour à <span id="syncTime">en cours</span></small>
   <button id="refresh" title="Actualiser">↻</button>
 
@@ -976,7 +976,7 @@ select:focus{
     const updated = document.getElementById('updated');
     if(!updated) return;
     updated.innerHTML = mode === 'events'
-      ? '✓ 6620 événements · Mise à jour à <span id="syncTime">en cours</span>'
+      ? 'Mise à jour des événements · <span id="syncTime">en cours</span>'
       : 'Mise à jour à <span id="syncTime">en cours</span>';
     if (typeof restoreSyncTime === 'function') restoreSyncTime();
   }
