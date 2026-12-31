@@ -1,0 +1,8 @@
+services:
+  event-drone-api:
+    build: .
+    container_name: event-drone-api
+    restart: unless-stopped
+    env_file:
+      - .env
+    network_mode: host
