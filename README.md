@@ -76,3 +76,15 @@ Le champ **Ville de départ** se trouve au-dessus du filtre **Distance**. Le cho
 La ville par défaut est **La Chapelle-Glain (44670)**. Les distances sont estimées à vol d'oiseau à partir du centre des communes, avec une petite marge indicative pour rejoindre l'adresse. Elles ne correspondent pas à un calcul d'itinéraire routier.
 
 Villes préconfigurées : La Chapelle-Glain, Châteaubriant, Erbray, Nozay, Pouancé et Rougé.
+
+
+## Version 1.7.0 — réglages et gestion du cache
+
+- Ajout de l'onglet Réglages.
+- Historique des villes, sélection d'une ville enregistrée et suppression d'une entrée.
+- Enregistrement d'une ville par défaut.
+- Indexation locale des événements par département et année dans IndexedDB.
+- Suppression du cache par département/année, nettoyage des événements expirés et vidage du cache.
+- Les favoris et états de prospection restent dans leur stockage séparé et ne sont pas supprimés lors du nettoyage du cache.
+
+**Limite de la source actuelle :** le workflow existant ne récupère que le jeu de données de Loire-Atlantique. La sélection dynamique des départements et leur téléchargement ne peut être activée correctement qu'après configuration de sources événementielles pour les autres départements. Cette version ne prétend donc pas télécharger des départements non configurés.

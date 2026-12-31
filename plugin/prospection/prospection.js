@@ -14,7 +14,7 @@ const CITY_COORDS={
   'Rougé':{lat:47.78384,lon:-1.44990}
 };
 const savedCitySettings=(()=>{try{return JSON.parse(localStorage.getItem(CITY_STORAGE)||'{}')}catch{return {}}})();
-let selectedCity=savedCitySettings.city||DEFAULT_CITY;
+let selectedCity=savedCitySettings.city||localStorage.getItem('prospection-drone-default-city-v1')||DEFAULT_CITY;
 let selectedOrigin=savedCitySettings.coords||CITY_COORDS[selectedCity]||CITY_COORDS[DEFAULT_CITY];
 
 let data={agencies:[],diagnosticians:[],cardsInitial:500};
@@ -362,7 +362,12 @@ async function init(c,newType='agencies'){
   try{await load();home(c)}catch(e){console.error(e);c.innerHTML='<div class="empty">Impossible de charger la prospection.</div>'}
 }
 
-return {init,home,setType:newType=>{type=newType;if(container)home(container)},get data(){return data},LAST_UPDATE};
+async function setCity(city,coords){
+  const resolved=coords || await geocodeCity(city);
+  return saveSelectedCity(city,resolved);
+}
+
+return {init,home,setType:newType=>{type=newType;if(container)home(container)},setCity,get data(){return data},LAST_UPDATE};
 })();
 function restoreSyncTime(){
  const el=document.getElementById("syncTime");

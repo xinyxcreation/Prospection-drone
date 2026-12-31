@@ -1130,6 +1130,23 @@ async function refresh() {
     list =
     deduplicateEvents(list);
 
+    // Les partitions explicitement supprimées depuis Réglages restent exclues
+    // jusqu'à la réinitialisation du cache (les favoris restent dans leur stockage séparé).
+    try {
+      const excluded = JSON.parse(localStorage.getItem('prospection-drone-cache-exclusions-v1') || '[]');
+      if (Array.isArray(excluded) && excluded.length) {
+        const isExcluded = event => {
+          const postal = String(event.postalCode || event.codepostal || '').replace(/\\D/g,'');
+          const department = postal.length >= 2 ? (postal.startsWith('97') ? postal.slice(0,3) : postal.slice(0,2)) : 'inconnu';
+          const yearMatch = String(event.date || '').match(/^(\\d{4})/);
+          const year = yearMatch ? yearMatch[1] : 'inconnue';
+          return excluded.some(x => String(x.department) === department && String(x.year) === year);
+        };
+        list = list.filter(event => !isExcluded(event));
+      }
+    } catch (error) {
+      console.warn('Filtres de cache ignorés :', error);
+    }
 
     /*
      * Ajout des événements locaux
